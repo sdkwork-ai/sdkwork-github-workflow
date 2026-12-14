@@ -53,6 +53,11 @@ on:
         required: false
         type: string
         default: all
+      oem_domain:
+        description: Explicit OEM domain for an OEM-hosting repository (release input; required when etc/oem exists).
+        required: false
+        type: string
+        default: ''
       publish_release:
         description: Upload selected artifacts to the caller repository GitHub Release.
         required: false
@@ -171,10 +176,16 @@ jobs:
 
       - name: Require release access tokens
         shell: bash
+        env:
+          SDKWORK_OEM_DOMAIN: ${{ inputs.oem_domain || vars.SDKWORK_OEM_DOMAIN }}
         run: |
           set -euo pipefail
+          if [ -f etc/oem/oem.catalog.json ] && [ -z "${SDKWORK_OEM_DOMAIN:-}" ]; then
+            echo "OEM-hosting repository requires an explicit OEM domain: pass workflow input oem_domain or set repository variable SDKWORK_OEM_DOMAIN. Use the generated OEM env under etc/oem/<key>/config/<domain>/ (materialize with node ../sdkwork-specs/tools/oem-build-context.mjs --root . --oem-domain <domain>)." >&2
+            exit 1
+          fi
           node .sdkwork/github-workflow/scripts/check-release-access-token-env.mjs \
-            --root .
+            --root . --require-anchor
 
       - id: plan
         name: Resolve package matrix
@@ -293,6 +304,7 @@ jobs:
       SDKWORK_PACKAGE_ARCHITECTURE: ${{ matrix.architecture }}
       SDKWORK_PACKAGE_VARIANT: ${{ matrix.variant }}
       SDKWORK_PACKAGE_FORMAT: ${{ matrix.format }}
+      SDKWORK_OEM_DOMAIN: ${{ inputs.oem_domain || vars.SDKWORK_OEM_DOMAIN }}
       GH_TOKEN: ${{ secrets.SDKWORK_RELEASE_TOKEN || github.token }}
       SDKWORK_RELEASE_SIGNING_PRIVATE_KEY: ${{ secrets.SDKWORK_RELEASE_SIGNING_PRIVATE_KEY }}
       SDKWORK_RELEASE_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.SDKWORK_RELEASE_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -567,6 +579,7 @@ jobs:
       SDKWORK_PACKAGE_PLATFORM: web
       SDKWORK_PACKAGE_ARCHITECTURE: noarch
       SDKWORK_PACKAGE_FORMAT: zip
+      SDKWORK_OEM_DOMAIN: ${{ inputs.oem_domain || vars.SDKWORK_OEM_DOMAIN }}
       GH_TOKEN: ${{ secrets.SDKWORK_RELEASE_TOKEN || github.token }}
     steps:
       - name: Checkout application source
@@ -682,6 +695,7 @@ jobs:
       SDKWORK_PACKAGE_ARCHITECTURE: ${{ matrix.architecture }}
       SDKWORK_PACKAGE_VARIANT: ${{ matrix.variant }}
       SDKWORK_PACKAGE_FORMAT: ${{ matrix.format }}
+      SDKWORK_OEM_DOMAIN: ${{ inputs.oem_domain || vars.SDKWORK_OEM_DOMAIN }}
       SDKWORK_DEPLOY_ENVIRONMENT: ${{ matrix.environment }}
       SDKWORK_DEPLOY_URL: ${{ matrix.url }}
       SDKWORK_DEPLOY_APPROVAL_REF: ${{ inputs.deploy_approval_ref }}
